@@ -1,0 +1,43 @@
+services:
+  backend:
+    image: agustinuswisik/ekatalog-backend:v1
+    container_name: ekatalog_backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+      
+    environment:
+      PORT: 5000
+      MONGODB_URI:  mongodb+srv://todolist:tOdOlist123*@cluster0.r2f4nco.mongodb.net/?appName=Cluster0
+      JWT_SECRET: fb1d8a827a592cfde9f260dd75cbf661fd3bc839ca51bbd94b8e8a4bb93e89c39795b13baa883bf6ebb9a37ca68e7f5f063be971b421d485ecb3480f798aca58
+      CORS_ORIGIN:  http://localhost:3000
+      CLOUDINARY_CLOUD_NAME:  qzhv5mot
+      CLOUDINARY_API_KEY: 387929324185615
+      CLOUDINARY_API_SECRET:  xcSrrJpoNUnGCJTaQUSVGl3stBc
+
+      
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      - ekatalog_net
+
+  frontend:
+    image: agustinuswisik/ekatalog-frontend:v1
+    container_name: ekatalog_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Opsional: pakai ini hanya jika ada Server Component yang fetch dari dalam container
+      INTERNAL_API_URL: http://backend:5000
+    depends_on:
+      - backend
+    networks:
+      - ekatalog_net
+
+volumes:
+  backend_uploads:
+
+networks:
+  ekatalog_net:
+    driver: bridge
