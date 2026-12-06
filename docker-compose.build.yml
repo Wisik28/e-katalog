@@ -1,0 +1,12 @@
+services:
+  backend:
+    image: agustinuswisik/ekatalog-backend:v1
+    build:
+      context: ./backend
+
+  frontend:
+    image: agustinuswisik/ekatalog-frontend:v1
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:5000
