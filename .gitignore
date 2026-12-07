@@ -1,9 +1,0 @@
-.env
-node_modules
-
-# Environment & Docker credentials
-.env.*
-!.env*.example
-docker-compose.yml
-docker-compose.override.yml
-.docker/

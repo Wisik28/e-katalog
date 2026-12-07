@@ -1,100 +1,112 @@
-# Panduan Menjalankan Aplikasi E-Katalog
+# E-Katalog (Vivien's Store) — Panduan Build & Menjalankan dengan Docker Compose
 
-Panduan ini berisi langkah-langkah untuk menjalankan aplikasi **E-Katalog** menggunakan **Docker Compose** tanpa perlu menginstal Node.js, dependensi proyek, maupun database secara lokal. Seluruh kode dan dependensi aplikasi telah dibungkus ke dalam Docker Image di Docker Hub sehingga cukup dilakukan `pull` dan dijalankan.
+Panduan ini berisi langkah-langkah lengkap untuk melakukan **clone, build, dan menjalankan** aplikasi **E-Katalog** di perangkat lain menggunakan **Docker** dan **Docker Compose** tanpa perlu menginstal Node.js secara lokal.
 
-## Arsitektur Layanan
+---
 
-| Layanan | Teknologi | Docker Image | Alamat Akses | 
-| ----- | ----- | ----- | ----- | 
-| **Frontend** | React (Next.js) | `agustinuswisik/ekatalog-frontend:v1` | `http://localhost:3000` | 
-| **Backend** | Node.js | `agustinuswisik/ekatalog-backend:v1` | `http://localhost:5000` | 
+## Arsitektur Layanan & Struktur File Docker
 
-*Catatan: Database menggunakan MongoDB Atlas dan penyimpanan gambar menggunakan Cloudinary yang konfigurasinya sudah disertakan pada file `docker-compose.yml`.*
+| Layanan | Teknologi | Direktori Build | Port |
+| --- | --- | --- | --- |
+| **Frontend** | Next.js 16 (React 19) | `./frontend` | `http://localhost:3000` |
+| **Backend** | Express 5 (Node.js 20) | `./backend` | `http://localhost:5000` |
 
-## Prasyarat
+* **Database:** MongoDB Atlas (koneksi dikonfigurasi lewat `MONGODB_URI`).
+* **Storage Gambar:** Cloudinary (dikonfigurasi lewat `CLOUDINARY_*`).
 
-1. **Docker Desktop** (Windows/macOS) atau **Docker Engine + Docker Compose v2** (Linux) sudah terpasang dan sedang berjalan.
+File Docker inti di proyek ini:
 
-2. Koneksi internet aktif (untuk mengunduh image dari Docker Hub serta mengakses MongoDB Atlas dan Cloudinary).
+* `backend/Dockerfile` — Resep build image backend (`node:20-alpine`).
+* `frontend/Dockerfile` — Resep multi-stage build image frontend Next.js (`builder` -> `runner`).
+* `backend/.dockerignore` & `frontend/.dockerignore` — Mengecualikan `node_modules`, `.env`, `.next`, `.git`, dan log agar tidak masuk ke build context/image.
+* `docker-compose.build.yml` — Konfigurasi build (dan tag image) untuk keperluan membangun/mem-push image ke registry.
+* `docker-compose.yml` *(di-ignore oleh `.gitignore`)* — Konfigurasi lengkap untuk build sekaligus menjalankan container, port, environment variable, volume, dan network.
 
-3. Port **`3000`** dan **`5000`** pada laptop tidak sedang digunakan oleh aplikasi lain.
+---
 
+## Prasyarat di Perangkat Baru
 
-## Cara Menjalankan Aplikasi
+1. **Git** sudah terpasang.
+2. **Docker Desktop** (Windows/macOS) atau **Docker Engine + Docker Compose v2** (Linux) sudah terpasang dan berjalan.
+3. **Koneksi internet aktif** saat build dan runtime, untuk:
+   * Mengunduh base image `node:20-alpine` dan paket `npm` (`npm ci`).
+   * Mengakses MongoDB Atlas dan Cloudinary saat aplikasi berjalan.
+4. **Port `3000` dan `5000` tidak sedang dipakai** oleh proses lain.
 
-1. Simpan file `docker-compose.yml` yang telah diberikan ke dalam satu folder khusus (misalnya folder `e-katalog-demo`).
+---
 
-2. Buka **Terminal** / **PowerShell** / **Command Prompt**, lalu masuk ke folder tersebut:
+## Cara Build & Menjalankan di Perangkat Lain
 
-   ```
-   cd path/ke/folder/e-katalog-demo
-   
-   ```
+### 1. Siapkan File `docker-compose.yml`
 
-3. *(Opsional — khusus Linux jika muncul error `permission denied` saat mengakses Docker)* Aktifkan izin grup Docker pada sesi terminal:
+Karena `docker-compose.yml` berisi kredensial sensitif (`MONGODB_URI`, `JWT_SECRET`, dan API key Cloudinary), file ini sengaja di-ignore oleh `.gitignore` dan **tidak ikut ter-upload ke GitHub**.
 
-   ```
-   newgrp docker
-   
-   ```
-
-4. Unduh image aplikasi dari Docker Hub:
-
-   ```
-   docker compose pull
-   
-   ```
-
-5. Jalankan seluruh layanan di latar belakang:
-
-   ```
-   docker compose up -d
-   
-   ```
-
-6. Pastikan kedua container berstatus **Up** / **Running**:
-
-   ```
-   docker compose ps
-   
-   ```
-
-## Mengakses Aplikasi
-
-* **Aplikasi Web (Frontend):** Buka browser dan kunjungi **`http://localhost:3000`**
-
-* **API Server (Backend):** Berjalan di **`http://localhost:5000`**
+Di perangkat baru, salin file `docker-compose-example.yml` secara privat dari perangkat utama **kemudian** rename file tersebut menjadi `docker-compose.yml` di folder root proyek (`e-katalog/docker-compose.yml`).
 
 
-*(Halaman admin dapat diakses melalui **http://localhost:3000/admin/dashboard,** gunakan kredensial berikut:)*
+### 2. *(Khusus Linux)* Pastikan Izin Docker Aktif
 
-* **Email Admin:** admin@gmail.com
+Jika muncul error `permission denied` terhadap `/var/run/docker.sock`:
 
-* **Password Admin:** admin123
-
-## Menghentikan Aplikasi
-
-Setelah selesai meninjau aplikasi, jalankan perintah berikut di folder yang sama untuk menghentikan dan menghapus container:
-
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
 ```
+
+### 3. Build Image & Jalankan Container
+
+Jalankan perintah berikut dari root folder proyek (`e-katalog/`):
+
+```bash
+docker compose up -d --build
+```
+
+Atau jika ingin melakukan tahap build secara terpisah terlebih dahulu:
+
+```bash
+docker compose up -d
+```
+
+*(Opsional)* Jika hanya ingin mem-build image bertag untuk push ke Docker Hub menggunakan `docker-compose.build.yml`:
+
+```bash
+docker compose -f docker-compose.build.yml build
+```
+
+### 4. Verifikasi Status & Log
+
+Pastikan kedua container berjalan normal:
+
+```bash
+docker compose ps
+docker compose logs -f
+```
+
+Jika backend berhasil terhubung ke database, log backend akan menampilkan:
+
+```text
+Server is running on port 5000
+MongoDB Connected: ...
+```
+
+---
+
+## Mengakses & Menghentikan Aplikasi
+
+* **Katalog User (Frontend):** `http://localhost:3000`
+* **Halaman Admin:** `http://localhost:3000/admin/dashboard` *username: admin@gmail.com; password: admin123 ATAU (login dengan akun admin yang terdaftar di MongoDB; jika menggunakan database baru/kosong, buat akun admin lewat `node backend/src/scripts/seedAdmin.js`)*
+* **API Backend:** `http://localhost:5000`
+
+Untuk menghentikan container:
+
+```bash
 docker compose down
-
 ```
 
-Jika ingin sekaligus menghapus volume data upload sementara:
+Untuk menghentikan container sekaligus menghapus volume `backend_uploads`:
 
-```
+```bash
 docker compose down -v
-
 ```
 
-## Troubleshooting Singkat
-
-* **Aplikasi tidak bisa diakses setelah `up -d`:** Tunggu 5–10 detik hingga server selesai inisialisasi, lalu periksa log container dengan:
-
-  ```
-  docker compose logs -f
-  
-  ```
-
-* **Perintah `docker compose` tidak dikenali (Linux):** Pastikan plugin Docker Compose v2 sudah terpasang, atau coba gunakan `docker-compose` (dengan tanda hubung) pada instalasi Docker versi lama.
+---
